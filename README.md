@@ -28,7 +28,8 @@ Then enable **Kingdom Rules (Simplified)** in your world under Manage Modules. U
 
 - Ability scores, modifiers, proficiency, DC, vacant-role penalties, building ability bonuses
 - RP dice pool (trade, buildings, Smithy synergy, feats, events, bonus dice), Guildhall rerolls, Hunger reduction
-- Food production and consumption, Hunger, Granary, Stockyard slaughter
+- Food production and consumption, Hunger, Food Reserves (Stability, Granaries), Stockyard slaughter
+- Ability effects: Economy Bonus (RP), Loyal Citizens (Unrest), Cultural Renown and the negative-Culture level cost
 - Project cost (Unrest surcharge, building discounts, Mansion), duration, focus, completion results
 - First-build Unrest and Renown, Growing Pains, Theater, Famed Realm, level-up
 - Quell Unrest, Kingdom Assurance, Brewery, Bathhouse, Arena, Palace, Town Hall deputy

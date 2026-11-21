@@ -61,8 +61,15 @@ export async function markUsed(actor, key, used=true) {
 /*  Unrest, RP, Renown                          */
 /* -------------------------------------------- */
 
+/** A d10 rolled instantly with Foundry's dice randomizer (Roll can't roll real dice synchronously). */
+export function quickD10() {
+  const u = CONFIG.Dice?.randomUniform?.() ?? Math.random();
+  return Math.min(Math.floor(u * 10) + 1, 10);
+}
+
 /**
- * Work out an Unrest change, applying Grand Tavern holiday and Festival Hall.
+ * Work out an Unrest change, applying Grand Tavern holiday, Festival Hall and Loyal Citizens.
+ * Loyal Citizens rolls a d10 for each Unrest gain (each call is one source).
  * @param {Actor} actor
  * @param {number} delta
  * @param {object} [options]
@@ -84,6 +91,15 @@ export function unrestChange(actor, delta, { fromEvent=false }={}, updates={}) {
     notes.push("Festival Hall: −1 Unrest");
     updates["system.usage.festival-hall"] = sys.week;
   }
+  if ( d > 0 ) {
+    const mod = sys.derived.abilities.loyalty.mod;
+    if ( mod !== 0 ) {
+      const roll = quickD10();
+      const change = R.loyalCitizens(mod, roll);
+      d += change;
+      notes.push(`Loyal Citizens: rolled ${roll}${change ? `, ${change > 0 ? "+1" : "−1"} Unrest` : ", no change"}`);
+    }
+  }
   const current = updates["system.unrest"] ?? sys.unrest;
   updates["system.unrest"] = Math.max(current + d, 0);
   return { delta: d, notes, updates };
@@ -98,7 +114,7 @@ export async function changeUnrest(actor, delta, reason, options={}) {
 }
 
 export async function changeRp(actor, delta, reason) {
-  const rp = Math.max(actor.system.rp + delta, 0);
+  const rp = actor.system.rp + delta;
   const updates = { "system.rp": rp };
   logUpdate(actor, `${reason}: ${delta >= 0 ? "+" : ""}${delta} RP`, updates);
   return actor.update(updates);
@@ -111,10 +127,11 @@ export async function changeRp(actor, delta, reason) {
  * @param {string} reason
  * @param {object} [options]
  * @param {boolean} [options.milestone]  Major event, crisis or story milestone (Famed Realm).
+ * @param {boolean} [options.theater=true] Whether the Theater bonus can apply (not for Cultural Renown).
  * @param {object} [updates]             Pending update object to merge into.
  * @returns {{amount: number, notes: string[]}}
  */
-export function renownUpdate(actor, amount, reason, { milestone=false }={}, updates={}) {
+export function renownUpdate(actor, amount, reason, { milestone=false, theater=true }={}, updates={}) {
   const sys = actor.system;
   const snap = sys.snapshot;
   const notes = [];
@@ -124,12 +141,14 @@ export function renownUpdate(actor, amount, reason, { milestone=false }={}, upda
     n += 1;
     notes.push("Famed Realm +1");
   }
-  const lastWeek = updates["system.lastRenownWeek"] ?? sys.lastRenownWeek;
-  if ( R.hasBuilding(snap, "theater") && (lastWeek !== sys.week) ) {
-    n += 1;
-    notes.push("Theater +1");
+  if ( theater ) {
+    const lastWeek = updates["system.lastRenownWeek"] ?? sys.lastRenownWeek;
+    if ( R.hasBuilding(snap, "theater") && (lastWeek !== sys.week) ) {
+      n += 1;
+      notes.push("Theater +1");
+    }
+    updates["system.lastRenownWeek"] = sys.week;
   }
-  updates["system.lastRenownWeek"] = sys.week;
   updates["system.renown"] = (updates["system.renown"] ?? sys.renown) + n;
   logUpdate(actor, `${reason}: +${n} Renown${notes.length ? ` (${notes.join("; ")})` : ""}`, updates);
   return { amount: n, notes };
@@ -144,14 +163,15 @@ export async function gainRenown(actor, amount, reason, options={}) {
 }
 
 export function notifyLevelUp(actor) {
-  const { gained } = R.pendingLevels(actor.system.level, actor.system.renown);
+  const sys = actor.system;
+  const { gained } = R.pendingLevelsWithCulture(sys.level, sys.renown, sys.derived.abilities.culture.mod);
   if ( gained ) ui.notifications.info(`${actor.name} has enough Renown to gain a level. Use Level Up on the kingdom sheet.`);
 }
 
 /** Spend Renown to gain one level, if there's enough. */
 export async function levelUp(actor) {
   const sys = actor.system;
-  const need = R.renownNeeded(sys.level);
+  const need = sys.derived.renownNeeded;
   if ( (need === null) || (sys.renown < need) ) {
     ui.notifications.warn("Not enough Renown to gain a level.");
     return null;

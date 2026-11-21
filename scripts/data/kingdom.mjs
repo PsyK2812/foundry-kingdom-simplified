@@ -23,7 +23,8 @@ export default class KingdomData extends foundry.abstract.TypeDataModel {
     return {
       level: int(1, { min: 1, max: MAX_LEVEL }),
       renown: int(0, { min: 0 }),
-      rp: int(0, { min: 0 }),
+      rp: int(0),
+      foodStored: int(0, { min: 0 }),
       unrest: int(0, { min: 0 }),
       hunger: int(0, { min: 0, max: 3 }),
       week: int(1, { min: 1 }),
@@ -161,7 +162,10 @@ export default class KingdomData extends foundry.abstract.TypeDataModel {
       maxProjects: R.maxActiveProjects(snap),
       maxFocus: R.maxFocus(snap),
       settlementsAllowed: R.settlementsAllowed(this.level),
-      vacant: R.vacantRoles(this, R.deputyAvailable(snap))
+      vacant: R.vacantRoles(this, R.deputyAvailable(snap)),
+      economyBonus: R.economyBonus(snap),
+      renownNeeded: R.renownNeededWithCulture(this.level, R.abilityScores(snap).culture.mod),
+      food: R.resolveFood(snap)
     };
   }
 }

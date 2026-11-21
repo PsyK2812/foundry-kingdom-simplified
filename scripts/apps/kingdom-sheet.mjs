@@ -173,7 +173,7 @@ export default class KingdomSheet extends HandlebarsApplicationMixin(ActorSheetV
     const asi = ASI_LEVELS.filter(l => l <= sys.level).map(l => ({ level: l, value: sys.asi[l] }));
 
     const tier = sys.unrestTier;
-    const pending = R.pendingLevels(sys.level, sys.renown);
+    const pending = R.pendingLevelsWithCulture(sys.level, sys.renown, d.abilities.culture.mod);
     const supplies = d.production.total - d.consumption.total;
     const purchase = K.purchaseInfo(actor);
     const featSlots = R.featSlots(sys.level) + (sys.builtTypes.includes("university") ? 1 : 0);
@@ -188,12 +188,15 @@ export default class KingdomSheet extends HandlebarsApplicationMixin(ActorSheetV
       governmentAbilities: GOVERNMENTS[sys.government]?.abilities.map(a => ABILITIES[a]).join(" and ") ?? "",
       unrest: { penalty: tier.penalty, surcharge: Math.round(tier.surcharge * 100) },
       hungerInfo: R.hungerReduction(snap),
-      dicePool: { total: d.dicePool.total, tooltip: tooltip(d.dicePool.parts) || "No dice" },
+      dicePool: { total: d.dicePool.total, tooltip: tooltip(d.dicePool.parts) || "No dice",
+        economy: d.economyBonus, economyLabel: d.economyBonus ? signed(d.economyBonus) : "" },
+      foodStore: { stored: sys.foodStored, limit: d.food.limit },
       food: {
         production: d.production.total, consumption: d.consumption.total, supplies: signed(supplies),
         negative: supplies < 0, prodTooltip: tooltip(d.production.parts) || "None", consTooltip: tooltip(d.consumption.parts) || "None"
       },
-      renownNeeded: sys.renownNeeded,
+      renownNeeded: d.renownNeeded,
+      renownCultureNote: d.abilities.culture.mod < 0 ? `Includes +${-d.abilities.culture.mod * 10}% for negative Culture` : "",
       canLevel: pending.gained > 0,
       settlementCount: sys.settlements.length, settlementsAllowed: d.settlementsAllowed,
       projectCount: sys.projects.length, maxProjects: d.maxProjects, maxFocus: d.maxFocus,

@@ -290,4 +290,57 @@ test("agreement: monthly minimum and missed payments", () => {
   assert.equal(R.agreementWeekEnd(a({ debt: 0 }), 4), null);
 });
 
+test("Economy Bonus: added before Hunger, can go negative", () => {
+  assert.deepEqual(R.weeklyRp({ rolled: 10, economy: 6, reduction: 0.25 }), { beforeHunger: 16, afterHunger: 12, net: 12 });
+  assert.deepEqual(R.weeklyRp({ rolled: 4, economy: -6, reduction: 0 }), { beforeHunger: -2, afterHunger: -2, net: -2 });
+  assert.equal(R.weeklyRp({ rolled: 4, economy: -6, reduction: 0.5 }).net, -2); // Hunger never improves a bad week
+  assert.equal(R.weeklyRp({ rolled: 10, economy: 0, reduction: 0, flat: 5, upkeep: 3 }).net, 12);
+  const k = kingdom({ system: { abilities: { economy: { adjustment: 4 } } } });
+  assert.equal(R.economyBonus(k), 6);
+});
+
+test("Loyal Citizens", () => {
+  assert.equal(R.loyalCitizens(2, 2), -1);
+  assert.equal(R.loyalCitizens(2, 3), 0);
+  assert.equal(R.loyalCitizens(-2, 2), 1);
+  assert.equal(R.loyalCitizens(-2, 3), 0);
+  assert.equal(R.loyalCitizens(0, 1), 0);
+});
+
+test("Cultural Renown and negative-Culture level cost", () => {
+  assert.equal(R.culturalRenown(2, 2), true);
+  assert.equal(R.culturalRenown(2, 3), false);
+  assert.equal(R.culturalRenown(0, 1), false);
+  assert.equal(R.renownNeededWithCulture(1, -1), 6);   // 5 x 1.1 = 5.5 -> 6
+  assert.equal(R.renownNeededWithCulture(10, -2), 15); // 12 x 1.2 = 14.4 -> 15
+  assert.equal(R.renownNeededWithCulture(5, -3), 11);  // 8 x 1.3 = 10.4 -> 11
+  assert.equal(R.renownNeededWithCulture(5, 2), 8);
+  assert.equal(R.renownNeededWithCulture(20, -2), null);
+  assert.deepEqual(R.pendingLevelsWithCulture(1, 6, -1), { gained: 1, level: 2, renown: 0 });
+  assert.deepEqual(R.pendingLevelsWithCulture(1, 5, -1), { gained: 0, level: 1, renown: 5 });
+});
+
+test("Food Reserves: limit with settlements and Granaries", () => {
+  const k = kingdom({ system: { abilities: { stability: { adjustment: 4 } } }, buildings: [["granary"]] });
+  k.system.settlements.push({ id: "o", name: "Other", size: "village" });
+  assert.equal(R.foodStorageLimit(k), 2 * (2 + 1));
+  const low = kingdom({ system: { abilities: { stability: { adjustment: -2 } } } });
+  assert.equal(R.foodStorageLimit(low), 0);
+});
+
+test("Food Reserves: covering shortfalls, partial cover, surplus and loss", () => {
+  const k = over => kingdom({ system: { abilities: { stability: { adjustment: 4 } }, ...over } }); // Stability +2, limit 2
+  // Shortfall 1 village(1) - farmland 0 = -1, stored 3 -> covered, supplies 0
+  let f = R.resolveFood(k({ farmland: 0, foodStored: 3, hunger: 2 }));
+  assert.deepEqual([f.used, f.supplies, f.hunger, f.stored], [1, 0, 2, 2]); // stored 2 left, at limit
+  // Partial cover: need 3, have 1 -> supplies -2 still, Hunger +1
+  const big = k({ farmland: 0, foodStored: 1, hunger: 0 });
+  big.system.settlements[0].size = "town"; // eats 3
+  f = R.resolveFood(big);
+  assert.deepEqual([f.used, f.supplies, f.hunger, f.stored], [1, -2, 1, 0]);
+  // Surplus 4 with 1 stored: 5 > limit 2 -> 2 stored, 3 lost, Hunger -1
+  f = R.resolveFood(k({ farmland: 5, foodStored: 1, hunger: 1 }));
+  assert.deepEqual([f.supplies, f.hunger, f.stored, f.lost], [4, 0, 2, 3]);
+});
+
 console.log(`\n${n} tests passed${process.exitCode ? ", some FAILED" : ""}`);

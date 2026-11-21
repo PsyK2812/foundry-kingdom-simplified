@@ -520,3 +520,101 @@ export function featSlots(level) {
   for ( let l = 2; l <= clampLevel(level); l += 2 ) n += 1;
   return n;
 }
+
+/* -------------------------------------------- */
+/*  Ability effects                             */
+/* -------------------------------------------- */
+
+/** Economy Bonus: 3 RP per point of Economy modifier (negative subtracts). */
+export function economyBonus(snapshot) {
+  return 3 * abilityScores(snapshot).economy.mod;
+}
+
+/**
+ * The week's RP change. The Economy Bonus is added to the dice before Hunger reduces the total.
+ * Hunger only reduces a positive total (it never makes a bad week better).
+ * The result can be negative; the kingdom's RP stock can go below 0.
+ */
+export function weeklyRp({ rolled, economy=0, reduction=0, flat=0, upkeep=0 }) {
+  const beforeHunger = rolled + economy;
+  const afterHunger = beforeHunger > 0 ? applyHungerToRoll(beforeHunger, reduction) : beforeHunger;
+  return { beforeHunger, afterHunger, net: afterHunger + flat - upkeep };
+}
+
+/**
+ * Loyal Citizens: change to one Unrest gain from a d10 roll.
+ * @returns {number} -1, 0 or +1
+ */
+export function loyalCitizens(loyaltyMod, roll) {
+  if ( (loyaltyMod > 0) && (roll <= loyaltyMod) ) return -1;
+  if ( (loyaltyMod < 0) && (roll <= -loyaltyMod) ) return 1;
+  return 0;
+}
+
+/** Cultural Renown: does this weekly d10 earn 1 Renown? */
+export function culturalRenown(cultureMod, roll) {
+  return (cultureMod > 0) && (roll <= cultureMod);
+}
+
+/** Renown needed for the next level, with the negative-Culture increase (10% per point, rounded up). */
+export function renownNeededWithCulture(level, cultureMod) {
+  const base = renownNeeded(level);
+  if ( (base === null) || (cultureMod >= 0) ) return base;
+  return Math.ceil(base * (1 + (0.1 * -cultureMod)) - 1e-9);
+}
+
+/** How many levels can be gained right now with the negative-Culture increase applied. */
+export function pendingLevelsWithCulture(level, renown, cultureMod) {
+  let lvl = clampLevel(level);
+  let r = Number(renown) || 0;
+  let gained = 0;
+  let need = renownNeededWithCulture(lvl, cultureMod);
+  while ( (need !== null) && (r >= need) ) {
+    r -= need;
+    lvl += 1;
+    gained += 1;
+    need = renownNeededWithCulture(lvl, cultureMod);
+  }
+  return { gained, level: lvl, renown: r };
+}
+
+/** Food Reserves limit: Stability modifier x (settlements + Granaries); 0 if the modifier is 0 or lower. */
+export function foodStorageLimit(snapshot) {
+  const mod = abilityScores(snapshot).stability.mod;
+  if ( mod <= 0 ) return 0;
+  const settlements = (snapshot.system.settlements ?? []).length;
+  return mod * (settlements + countBuilding(snapshot, "granary"));
+}
+
+/**
+ * Resolve the Food step: reserves cover a shortfall, Hunger changes, surplus is stored.
+ * @returns {{raw: number, used: number, supplies: number, hunger: number, stored: number, lost: number, limit: number, blocked: boolean}}
+ */
+export function resolveFood(snapshot) {
+  const sys = snapshot.system;
+  const raw = foodProduction(snapshot).total - foodConsumption(snapshot).total;
+  const limit = foodStorageLimit(snapshot);
+  let stored = Math.max(Number(sys.foodStored) || 0, 0);
+  let supplies = raw;
+  let used = 0;
+  if ( supplies < 0 ) {
+    used = Math.min(stored, -supplies);
+    stored -= used;
+    supplies += used;
+  }
+  const hunger0 = Number(sys.hunger) || 0;
+  const stabMod = abilityScores(snapshot).stability.mod;
+  // Negative Stability: a surplus smaller than the modifier leaves Hunger unchanged.
+  const blocked = (supplies > 0) && (stabMod < 0) && (supplies < -stabMod);
+  const hunger = blocked ? hunger0 : hungerAfter(hunger0, supplies);
+  let lost = 0;
+  if ( supplies > 0 ) {
+    const total = stored + supplies;
+    stored = Math.min(total, limit);
+    lost = total - stored;
+  } else if ( stored > limit ) {
+    lost = stored - limit;
+    stored = limit;
+  }
+  return { raw, used, supplies, hunger, stored, lost, limit, blocked };
+}

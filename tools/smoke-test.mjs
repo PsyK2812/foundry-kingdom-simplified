@@ -63,6 +63,8 @@ const chatLog = [];
 const notes = [];
 
 let nextD10 = [];
+// Quick (sync) rolls, e.g. Loyal Citizens; 10 = no effect unless a modifier is 10+.
+let nextSync = [];
 class Roll {
   constructor(formula, data={}) {
     this.formula = formula;
@@ -114,6 +116,7 @@ globalThis.foundry = {
   }
 };
 globalThis.Roll = Roll;
+globalThis.CONFIG = { Dice: { randomUniform: () => ((nextSync.length ? nextSync.shift() : 10) - 0.5) / 10 } };
 globalThis.Hooks = { callAll() {}, on() { return 1; }, off() {} };
 globalThis.ui = { notifications: { info: m => notes.push(m), warn: m => notes.push(m), error: m => notes.push(m) } };
 globalThis.ChatMessage = {
@@ -218,6 +221,10 @@ async function next(wizard) {
 
 const kingdom = new MockActor("Varnhold Reach");
 await kingdom.update({ "system.government": "feudalism", "system.setup.freeChoice": "loyalty", "system.rp": 100 });
+// Fill every advisor role so vacancies don't lower the abilities.
+for ( const role of ["counselor", "magister", "treasurer", "viceroy", "general", "warden", "ruler", "emissary"] ) {
+  await kingdom.update({ [`system.advisors.${role}.name`]: "Advisor" });
+}
 
 await test("first settlement: no Growing Pains, becomes capital", async () => {
   await K.addSettlement(kingdom);
@@ -542,6 +549,83 @@ await test("turn wizard renders every step body", async () => {
     const ctx = await w._prepareContext();
     assert.ok(ctx.body.length > 10, `step ${i}`);
   }
+});
+
+await test("new ability rules: Economy, Loyal Citizens, Food Reserves, Cultural Renown", async () => {
+  const R = await import("../scripts/rules.mjs");
+  await kingdom.update({
+    "system.week": 40, "system.rp": 10, "system.unrest": 0, "system.hunger": 1, "system.projects": [],
+    "system.holidayWeek": null, "system.foodStored": 0, "system.farmland": 10, "system.tradeAgreements": [],
+    "system.events": [], "system.pendingDice": 0, "system.usage": {},
+    "system.abilities.economy.adjustment": 4, "system.abilities.loyalty.adjustment": 0,
+    "system.abilities.culture.adjustment": 0, "system.abilities.stability.adjustment": 0
+  });
+  // Remove buildings that add dice or Food so the numbers stay simple
+  for ( const i of [...kingdom.items] ) if ( i.type === TYPES.building ) kingdom.items.delete(i.id);
+  const d = kingdom.system.derived;
+  assert.equal(d.abilities.economy.mod, 2);
+  assert.equal(d.economyBonus, 6);
+
+  // Loyal Citizens: Loyalty 12 (+1). Roll 1 -> 1 less Unrest
+  assert.equal(d.abilities.loyalty.mod, 1);
+  nextSync = [1];
+  await K.changeUnrest(kingdom, 2, "Test");
+  assert.equal(kingdom.system.unrest, 1);
+  nextSync = [7];
+  await K.changeUnrest(kingdom, 2, "Test");
+  assert.equal(kingdom.system.unrest, 3);
+  await kingdom.update({ "system.unrest": 0 });
+
+  // Weekly RP with Economy +6 and Hunger 1 (-25% after adding Economy): roll 0 dice -> 6 -> floor(6*0.75)=4
+  const w = new TurnWizard(kingdom);
+  w.element = { querySelectorAll: () => [] };
+  w.turn.attended = true;
+  await next(w); // petition
+  await next(w); // quell
+  await TurnWizard.DEFAULT_OPTIONS.actions.rollRp.call(w);
+  await next(w);
+  assert.equal(kingdom.system.rp, 10 + 4);
+  await next(w); // projects
+  await next(w); // armies
+  // Food: surplus; Stability 12 (+1) x 2 settlements = store 2, rest lost; Hunger 1 -> 0
+  await next(w);
+  assert.equal(kingdom.system.hunger, 0);
+  assert.equal(kingdom.system.foodStored, 2);
+  // Cultural Renown at end: Culture 12 (+1), roll 1 -> +1 Renown, no Theater
+  const r0 = kingdom.system.renown;
+  nextD10 = [1];
+  await next(w);
+  assert.equal(kingdom.system.renown, r0 + 1);
+
+  // Reserves cover a shortfall of 1: stored 2 -> 1, supplies 0, Hunger unchanged
+  const eats = R.foodConsumption(kingdom.system.snapshot).total;
+  await kingdom.update({ "system.farmland": eats - 1, "system.hunger": 1 });
+  let f = R.resolveFood(kingdom.system.snapshot);
+  assert.deepEqual([f.used, f.supplies, f.stored, f.hunger], [1, 0, 1, 1]);
+
+  // Negative Stability (-2): surplus 1 leaves Hunger, surplus 2 lowers it, nothing stored
+  await kingdom.update({ "system.abilities.stability.adjustment": -6, "system.foodStored": 0 });
+  assert.equal(kingdom.system.derived.abilities.stability.mod, -2);
+  await kingdom.update({ "system.farmland": eats + 1 });
+  f = R.resolveFood(kingdom.system.snapshot);
+  assert.deepEqual([f.supplies, f.hunger, f.stored, f.blocked], [1, 1, 0, true]);
+  await kingdom.update({ "system.farmland": eats + 2 });
+  f = R.resolveFood(kingdom.system.snapshot);
+  assert.deepEqual([f.supplies, f.hunger, f.blocked], [2, 0, false]);
+
+  // Negative Economy can take the stock below 0
+  await kingdom.update({ "system.abilities.economy.adjustment": -4, "system.rp": 2, "system.hunger": 0 });
+  assert.equal(kingdom.system.derived.economyBonus, -6);
+  const w2 = new TurnWizard(kingdom);
+  w2.element = { querySelectorAll: () => [] };
+  w2.turn.step = 2;
+  await TurnWizard.DEFAULT_OPTIONS.actions.rollRp.call(w2);
+  await next(w2);
+  assert.equal(kingdom.system.rp, -4);
+
+  await kingdom.update({
+    "system.abilities.economy.adjustment": 0, "system.abilities.stability.adjustment": 0, "system.rp": 0
+  });
 });
 
 console.log(`\n${n} smoke tests passed${process.exitCode ? ", some FAILED" : ""}`);

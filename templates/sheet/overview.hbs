@@ -15,10 +15,10 @@
     <div class="ks-stat">
       <label>Resource Points</label>
       <div class="ks-stat-row">
-        <input type="number" name="system.rp" value="{{system.rp}}" min="0" {{#unless isGM}}disabled{{/unless}}>
+        <input type="number" name="system.rp" value="{{system.rp}}" {{#unless isGM}}disabled{{/unless}}>
         {{#if isGM}}<a data-action="adjust" data-field="rp" data-tooltip="Change with a log entry"><i class="fa-solid fa-plus-minus"></i></a>{{/if}}
       </div>
-      <small data-tooltip="{{dicePool.tooltip}}">Weekly roll: {{dicePool.total}}d10</small>
+      <small data-tooltip="{{dicePool.tooltip}}">Weekly roll: {{dicePool.total}}d10{{#if dicePool.economy}} {{dicePool.economyLabel}} (Economy){{/if}}</small>
     </div>
     <div class="ks-stat {{#if system.unrest}}ks-alert{{/if}}">
       <label>Unrest</label>
@@ -41,7 +41,7 @@
         <input type="number" name="system.renown" value="{{system.renown}}" min="0" {{#unless isGM}}disabled{{/unless}}>
         {{#if isGM}}<a data-action="awardRenown" data-tooltip="Award Renown"><i class="fa-solid fa-star"></i></a>{{/if}}
       </div>
-      <small>{{#if renownNeeded}}{{renownNeeded}} for next level{{else}}Max level{{/if}}</small>
+      <small data-tooltip="{{renownCultureNote}}">{{#if renownNeeded}}{{renownNeeded}} for next level{{else}}Max level{{/if}}</small>
     </div>
   </div>
 
@@ -56,6 +56,9 @@
         <span data-tooltip="{{food.prodTooltip}}">{{food.production}} produced</span>
         <span data-tooltip="{{food.consTooltip}}">{{food.consumption}} eaten</span>
         <strong>{{food.supplies}}</strong>
+        <span data-tooltip="Stability modifier × (settlements + Granaries)">Stored:
+          {{#if isGM}}<input type="number" class="ks-short" name="system.foodStored" value="{{foodStore.stored}}" min="0">{{else}}{{foodStore.stored}}{{/if}}
+          / {{foodStore.limit}}</span>
       </div>
     </div>
     <div class="ks-stat">

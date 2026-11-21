@@ -33,11 +33,11 @@
 
 - name: Granary
   identifier: granary
-  level: 1
+  level: 3
   slots: 1
-  cost: 20
+  cost: 50
   text:
-    - Once every 4 weeks, when your Food supplies would drop below 0, you can open the Granary. That week, your Food supplies count as 0 instead.
+    - Each Granary in your kingdom counts as one additional settlement when calculating your kingdom's Food storage limit.
 
 - name: Herbalist
   identifier: herbalist

@@ -4,7 +4,7 @@
 import { HUNGER, MODULE_ID } from "../config.mjs";
 import * as R from "../rules.mjs";
 import {
-  available, chat, escape, logUpdate, notifyLevelUp, slaughter, unrestChange
+  available, chat, escape, logUpdate, notifyLevelUp, renownUpdate, slaughter, unrestChange
 } from "../kingdom-api.mjs";
 import { kingdomCheckDialog } from "../checks.mjs";
 import { completeProject } from "../projects.mjs";
@@ -33,7 +33,6 @@ export default class TurnWizard extends HandlebarsApplicationMixin(ApplicationV2
       rp: null,          // { dice, results, ones, rerolled, total }
       bookkeepersUsed: false,
       extraDice: 0,
-      granary: false,
       summary: []
     };
   }
@@ -96,11 +95,6 @@ export default class TurnWizard extends HandlebarsApplicationMixin(ApplicationV2
       this.turn.extraDice = Number(extra.value) || 0;
       this.render();
     });
-    const granary = this.element.querySelector("input[name=granary]");
-    granary?.addEventListener("change", () => {
-      this.turn.granary = granary.checked;
-      this.render();
-    });
   }
 
   /* -------------------------------------------- */
@@ -147,20 +141,21 @@ export default class TurnWizard extends HandlebarsApplicationMixin(ApplicationV2
         const r = this.turn.rp;
         let result = "";
         if ( r ) {
-          const reduced = R.applyHungerToRoll(r.total, red);
-          const net = reduced + d.flatIncome.total - sys.army.upkeep;
+          const w = R.weeklyRp({ rolled: r.total, economy: d.economyBonus, reduction: red, flat: d.flatIncome.total, upkeep: sys.army.upkeep });
+          const net = w.net;
           result = `
             <div class="ks-result">
               <p>Rolled ${r.dice}d10: ${r.results.map(x => x === 1 ? `<span class="ks-one">1</span>` : x).join(", ")}
               ${r.rerolled.length ? `<br>Guildhall rerolled ${r.rerolled.length} × 1 → ${r.rerolled.join(", ")}` : ""}</p>
               <ul class="ks-breakdown">
                 <li><span>Roll</span><span>${r.total}</span></li>
-                ${red ? `<li><span>Hunger ${sys.hunger} (−${red * 100}%, rounded down)</span><span>${reduced - r.total}</span></li>` : ""}
+                ${d.economyBonus ? `<li><span>Economy Bonus (${signed(d.abilities.economy.mod)} × 3)</span><span>${signed(d.economyBonus)}</span></li>` : ""}
+                ${w.afterHunger !== w.beforeHunger ? `<li><span>Hunger ${sys.hunger} (−${red * 100}%, rounded down)</span><span>${w.afterHunger - w.beforeHunger}</span></li>` : ""}
                 ${d.flatIncome.parts.map(p => `<li><span>${escape(p.label)}</span><span>+${p.value}</span></li>`).join("")}
                 ${sys.army.upkeep ? `<li><span>Upkeep</span><span>−${sys.army.upkeep}</span></li>` : ""}
                 <li class="total"><span>RP this week</span><span>${signed(net)}</span></li>
               </ul>
-              <p>Kingdom RP after: <strong>${Math.max(sys.rp + net, 0)}</strong></p>
+              <p>Kingdom RP after: <strong>${sys.rp + net}</strong></p>
               ${R.hasFeat(snap, "shrewd-bookkeepers") && available(actor, "shrewd-bookkeepers", "week") && !this.turn.bookkeepersUsed
                 ? `<button type="button" data-action="bookkeepers"><i class="fa-solid fa-rotate"></i> Shrewd Bookkeepers: reroll everything</button>` : ""}
             </div>`;
@@ -172,6 +167,7 @@ export default class TurnWizard extends HandlebarsApplicationMixin(ApplicationV2
             <label>Extra dice from the DM (+/−)</label>
             <input type="number" name="extraDice" value="${this.turn.extraDice}" step="1" ${r ? "disabled" : ""}>
           </div>
+          ${d.economyBonus ? `<p class="hint">Economy Bonus: ${signed(d.economyBonus)} RP is added to the roll, before Hunger.</p>` : ""}
           ${R.guildhallRerolls(snap) ? `<p class="hint">Guildhall: up to ${R.guildhallRerolls(snap)} dice that roll 1 are rerolled automatically.</p>` : ""}
           ${red ? `<p class="hint">Hunger ${sys.hunger}: the roll is reduced by ${red * 100}%.</p>` : ""}
           ${r ? result : `<button type="button" data-action="rollRp"><i class="fa-solid fa-dice"></i> Roll ${dice}d10</button>`}`;
@@ -205,11 +201,8 @@ export default class TurnWizard extends HandlebarsApplicationMixin(ApplicationV2
       case "food": {
         const prod = d.production;
         const cons = d.consumption;
-        let supplies = prod.total - cons.total;
-        const granaryOk = R.hasBuilding(snap, "granary") && available(actor, "granary", "fourWeeks");
-        const useGranary = this.turn.granary && (supplies < 0);
-        if ( useGranary ) supplies = 0;
-        const hunger = R.hungerAfter(sys.hunger, supplies);
+        const f = R.resolveFood(snap);
+        const hunger = f.hunger;
         const stockyards = actor.items.filter(i => (i.system.identifier === "stockyard") && i.system.settlement)
           .filter(i => available(actor, `slaughter-${i.id}`, "fourWeeks") && (i.system.special !== sys.week));
         return `
@@ -218,14 +211,16 @@ export default class TurnWizard extends HandlebarsApplicationMixin(ApplicationV2
             <div><h4>Consumption ${cons.total}</h4>${list(cons.parts)}</div>
           </div>
           ${stockyards.map(s => `<button type="button" data-action="slaughter" data-item="${s.id}"><i class="fa-solid fa-drumstick-bite"></i> ${escape(s.name)}: slaughter extra livestock (+4 Food now, none next week)</button>`).join("")}
-          ${(prod.total - cons.total < 0) && granaryOk ? `<div class="form-group"><label>Open the Granary (supplies count as 0)</label><input type="checkbox" name="granary" ${this.turn.granary ? "checked" : ""}></div>` : ""}
-          <p>Food supplies: <strong>${signed(supplies)}</strong>. Hunger ${sys.hunger} → <strong>${hunger}</strong>.</p>
+          <p>Food supplies: <strong>${signed(f.raw)}</strong>${f.used ? `, ${f.used} stored Food used → <strong>${signed(f.supplies)}</strong>` : ""}. Hunger ${sys.hunger} → <strong>${hunger}</strong>${f.blocked ? " (surplus smaller than the negative Stability modifier)" : ""}.</p>
+          <p>Stored Food: ${sys.foodStored} → <strong>${f.stored}</strong> of ${f.limit}${f.lost ? ` (${f.lost} lost, over the limit)` : ""}.${f.limit ? "" : " The Stability modifier is 0 or lower, so nothing can be stored."}</p>
           ${hunger ? `<p>Hunger ${hunger}: <strong>+${HUNGER[hunger].unrest} Unrest</strong>${holiday ? " (holiday: ignored)" : ""}, next RP roll −${HUNGER[hunger].rpReduction * 100}%${HUNGER[hunger].stallChance ? `, each project has a ${HUNGER[hunger].stallChance * 100}% chance not to progress` : ""}.</p>` : ""}`;
       }
 
       case "end": {
         const items = [];
         if ( R.hasFeat(snap, "royal-treasury") && (sys.rp >= 100) ) items.push("Royal Treasury: +1d10 RP interest");
+        const culture = d.abilities.culture.mod;
+        if ( culture > 0 ) items.push(`Cultural Renown: roll 1d10, ${culture} or lower earns 1 Renown`);
         if ( sys.loan.amount && (sys.loan.dueWeek !== null) && (sys.week >= sys.loan.dueWeek) ) items.push("Bank loan overdue: +1 Unrest");
         for ( const a of R.activeAgreements(snap) ) {
           const r = R.agreementWeekEnd(a, sys.week);
@@ -286,11 +281,10 @@ export default class TurnWizard extends HandlebarsApplicationMixin(ApplicationV2
           return false;
         }
         const d = sys.derived;
-        const reduced = R.applyHungerToRoll(r.total, R.hungerReduction(snap));
-        const net = reduced + d.flatIncome.total - sys.army.upkeep;
-        updates["system.rp"] = Math.max(sys.rp + net, 0);
+        const w = R.weeklyRp({ rolled: r.total, economy: d.economyBonus, reduction: R.hungerReduction(snap), flat: d.flatIncome.total, upkeep: sys.army.upkeep });
+        updates["system.rp"] = sys.rp + w.net;
         updates["system.pendingDice"] = 0;
-        say(`Resource Points: rolled ${r.total} on ${r.dice}d10${reduced !== r.total ? `, ${reduced} after Hunger` : ""}${d.flatIncome.total ? `, +${d.flatIncome.total} Menagerie` : ""}${sys.army.upkeep ? `, −${sys.army.upkeep} upkeep` : ""} → ${signed(net)} RP`);
+        say(`Resource Points: rolled ${r.total} on ${r.dice}d10${d.economyBonus ? `, ${signed(d.economyBonus)} Economy` : ""}${w.afterHunger !== w.beforeHunger ? `, ${w.afterHunger} after Hunger` : ""}${d.flatIncome.total ? `, +${d.flatIncome.total} Menagerie` : ""}${sys.army.upkeep ? `, −${sys.army.upkeep} upkeep` : ""} → ${signed(w.net)} RP`);
         break;
       }
 
@@ -340,15 +334,12 @@ export default class TurnWizard extends HandlebarsApplicationMixin(ApplicationV2
 
       case "food": {
         const d = sys.derived;
-        let supplies = d.production.total - d.consumption.total;
-        if ( this.turn.granary && (supplies < 0) ) {
-          supplies = 0;
-          updates["system.usage.granary"] = sys.week;
-          say("Opened the Granary: Food supplies count as 0");
-        }
-        const hunger = R.hungerAfter(sys.hunger, supplies);
+        const f = R.resolveFood(snap);
+        const hunger = f.hunger;
         updates["system.hunger"] = hunger;
-        say(`Food: ${d.production.total} produced, ${d.consumption.total} consumed (${signed(supplies)}). Hunger ${sys.hunger} → ${hunger}`);
+        updates["system.foodStored"] = f.stored;
+        say(`Food: ${d.production.total} produced, ${d.consumption.total} consumed (${signed(f.raw)})${f.used ? `, ${f.used} stored Food used` : ""}. Hunger ${sys.hunger} → ${hunger}${f.blocked ? " (surplus too small for the negative Stability modifier)" : ""}`);
+        if ( (f.stored !== sys.foodStored) || f.lost ) say(`Stored Food: ${sys.foodStored} → ${f.stored} of ${f.limit}${f.lost ? `, ${f.lost} lost` : ""}`);
         if ( hunger ) {
           const { delta, notes } = unrestChange(actor, HUNGER[hunger].unrest, {}, updates);
           say(`Hunger ${hunger}: +${delta} Unrest${notes.length ? ` (${notes.join("; ")})` : ""}`);
@@ -366,6 +357,15 @@ export default class TurnWizard extends HandlebarsApplicationMixin(ApplicationV2
         if ( sys.loan.amount && (sys.loan.dueWeek !== null) && (sys.week >= sys.loan.dueWeek) ) {
           const { delta } = unrestChange(actor, 1, {}, updates);
           say(`Bank loan overdue: +${delta} Unrest`);
+        }
+        const cultureMod = sys.derived.abilities.culture.mod;
+        if ( cultureMod > 0 ) {
+          const roll = await new Roll("1d10").evaluate();
+          await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor }), flavor: `Cultural Renown (${cultureMod} or lower earns 1 Renown)` });
+          if ( R.culturalRenown(cultureMod, roll.total) ) {
+            renownUpdate(actor, 1, `Cultural Renown (rolled ${roll.total})`, { theater: false }, updates);
+            this.turn.summary.push(`Cultural Renown: rolled ${roll.total}, +1 Renown`);
+          } else say(`Cultural Renown: rolled ${roll.total}, no Renown`);
         }
         for ( const a of R.activeAgreements(snap) ) {
           const r = R.agreementWeekEnd(a, sys.week);
