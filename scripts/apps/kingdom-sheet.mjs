@@ -206,7 +206,10 @@ export default class KingdomSheet extends HandlebarsApplicationMixin(ActorSheetV
         const signed = s.signedWeek !== null;
         const due = R.agreementMinimumDue(i);
         return {
-          id: i.id, name: i.name, img: i.img, signed, debt: s.debt, total: s.repayTotal, repaid: signed && (s.debt <= 0),
+          id: i.id, name: i.name, img: i.img, signed, debt: s.debt, total: s.repayTotal,
+          hasDebt: s.repayTotal > 0, repaid: signed && (s.repayTotal > 0) && (s.debt <= 0),
+          discount: (s.discount?.percent && s.discount.building)
+            ? `Next ${s.discount.building.replace(/-/g, " ").replace(/\b\w/g, c => c.toUpperCase())}: −${s.discount.percent}% RP` : "",
           surcharge: s.surcharge, missed: s.missed, paid: s.paidThisPeriod, minPayment: s.minPayment,
           due, dueWeek: R.agreementPeriodEnd(i), pct: s.repayTotal ? Math.round(((s.repayTotal - s.debt) / s.repayTotal) * 100) : 100
         };

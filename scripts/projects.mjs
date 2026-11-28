@@ -142,7 +142,7 @@ export async function newProjectDialog(actor, preset={}) {
       out.name = f.name.value || PROJECT_TYPES[type].label;
     }
     if ( out.base !== undefined ) {
-      out.cost = R.projectCost(snap, type, out.base, { masterpieceKind: out.kind });
+      out.cost = R.projectCost(snap, type, out.base, { masterpieceKind: out.kind, building: out.building?.system.identifier });
       out.mansion = !!f.mansion?.checked;
       out.pay = Math.max(out.cost.final - (out.mansion ? 50 : 0), 0);
       if ( out.pay > sys.rp ) out.errors.push(`The kingdom has ${sys.rp} RP; this costs ${out.pay}.`);
@@ -159,7 +159,7 @@ export async function newProjectDialog(actor, preset={}) {
       const r = compute(form);
       const preview = form.querySelector(".ks-cost-preview");
       const c = r.cost;
-      preview.innerHTML = `${c ? `<p><strong>Cost: ${r.pay} RP</strong> (base ${c.base}${c.surcharge ? `, +${Math.round(c.surcharge * 100)}% Unrest` : ""}${(c.agreementParts ?? []).map(p => `, +${p.value}% ${escape(p.label)}`).join("")}${c.discount ? `, −${Math.round(c.discount * 100)}% ${escape(c.discountSource)}` : ""}${r.mansion ? ", Mansion pays up to 50" : ""}) · ${r.weeks} week(s) at normal progress</p>` : ""}
+      preview.innerHTML = `${c ? `<p><strong>Cost: ${r.pay} RP</strong> (base ${c.base}${c.surcharge ? `, +${Math.round(c.surcharge * 100)}% Unrest` : ""}${(c.agreementParts ?? []).map(p => `, +${p.value}% ${escape(p.label)}`).join("")}${c.discount ? `, −${Math.round(c.discount * 100)}% ${escape(c.discountSource)}` : ""}${c.dealPercent ? `, −${c.dealPercent}% ${escape(c.dealSource)}` : ""}${r.mansion ? ", Mansion pays up to 50" : ""}) · ${r.weeks} week(s) at normal progress</p>` : ""}
         ${r.warnings.map(w => `<p class="ks-warning"><i class="fa-solid fa-triangle-exclamation"></i> ${escape(w)}</p>`).join("")}
         ${r.errors.map(w => `<p class="ks-error"><i class="fa-solid fa-circle-xmark"></i> ${escape(w)}</p>`).join("")}
         <p class="hint">Kingdom RP: ${sys.rp}</p>`;
@@ -221,9 +221,13 @@ export async function startProject(actor, r) {
     const { delta } = unrestChange(actor, 2, {}, updates);
     text += `. Mansion paid ${Math.min(50, r.cost.final)} RP: +${delta} Unrest`;
   }
+  // A one-time agreement discount is used up: the agreement ends.
+  const dealItem = r.cost?.dealAgreementId ? actor.items.get(r.cost.dealAgreementId) : null;
+  if ( dealItem ) text += `. ${dealItem.name}: −${r.cost.dealPercent}% used, agreement fulfilled`;
   logUpdate(actor, text, updates);
   await actor.update(updates);
-  return chat(actor, `<p><strong>${escape(actor.name)}</strong> starts a project: ${escape(r.name)} (${r.pay} RP, ${r.weeks} week(s)).</p>`);
+  if ( dealItem ) await dealItem.delete();
+  return chat(actor, `<p><strong>${escape(actor.name)}</strong> starts a project: ${escape(r.name)} (${r.pay} RP, ${r.weeks} week(s)).${dealItem ? ` ${escape(dealItem.name)} is fulfilled.` : ""}</p>`);
 }
 
 export async function updateProject(actor, id, changes) {

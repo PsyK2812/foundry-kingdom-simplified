@@ -5,7 +5,7 @@
       <input class="ks-name" type="text" name="name" value="{{item.name}}" {{#unless editable}}disabled{{/unless}}>
       <div class="ks-subtitle">
         {{#if isBuilding}}<span>Building · level {{system.level}} · {{system.slots}} slot(s) · {{system.cost}} RP</span>{{/if}}
-        {{#if isAgreement}}<span>Agreement · {{system.loan}} RP now, {{system.repayTotal}} RP to repay · buildings +{{system.surcharge}}%</span>{{/if}}
+        {{#if isAgreement}}<span>Agreement</span>{{/if}}
         {{#if isFeat}}<span>Kingdom feat{{#if system.prerequisite}} · level {{system.prerequisite}}+{{/if}}</span>{{/if}}
       </div>
     </div>
@@ -52,6 +52,8 @@
     <div class="form-group"><label>Surcharge rise per missed payment (%)</label><input type="number" class="ks-short" name="system.surchargeStep" value="{{system.surchargeStep}}" min="0"></div>
     <div class="form-group"><label>Minimum payment (RP)</label><input type="number" class="ks-short" name="system.minPayment" value="{{system.minPayment}}" min="0"></div>
     <div class="form-group"><label>Payment period (weeks)</label><input type="number" class="ks-short" name="system.periodWeeks" value="{{system.periodWeeks}}" min="1"></div>
+    <div class="form-group"><label>One-time discount: building</label><input type="text" name="system.discount.building" value="{{system.discount.building}}" placeholder="identifier, e.g. brewery"></div>
+    <div class="form-group"><label>One-time discount (%)</label><input type="number" class="ks-short" name="system.discount.percent" value="{{system.discount.percent}}" min="0" max="100"></div>
     {{#if owned}}
     <div class="form-group"><label>Debt left (RP)</label><input type="number" class="ks-short" name="system.debt" value="{{system.debt}}" min="0"></div>
     <div class="form-group"><label>Paid this period (RP)</label><input type="number" class="ks-short" name="system.paidThisPeriod" value="{{system.paidThisPeriod}}" min="0"></div>

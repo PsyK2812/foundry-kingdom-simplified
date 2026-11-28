@@ -61,6 +61,8 @@ export class AgreementData extends foundry.abstract.TypeDataModel {
       surchargeStep: int(5, { min: 0 }),
       minPayment: int(5, { min: 0 }),
       periodWeeks: int(4, { min: 1 }),
+      // One-time discount on the next Build Structure project for this building (identifier). Used up when that project starts.
+      discount: new SchemaField({ building: str(), percent: int(0, { min: 0, max: 100 }) }),
       description: new HTMLField({ required: true, blank: true }),
 
       // State once signed by a kingdom

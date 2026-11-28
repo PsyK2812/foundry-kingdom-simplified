@@ -420,7 +420,7 @@ export function projectDiscount(snapshot, discountKey) {
  * Final RP cost of a project.
  * base x (1 + Unrest surcharge) x (1 - discount), rounded up.
  */
-export function projectCost(snapshot, type, baseCost, { masterpieceKind }={}) {
+export function projectCost(snapshot, type, baseCost, { masterpieceKind, building }={}) {
   const cfg = PROJECT_TYPES[type];
   let key = cfg?.discountKey;
   if ( type === "masterpiece" ) key = masterpieceKind === "arms" ? "masterpieceArms" : "masterpieceMagic";
@@ -428,12 +428,30 @@ export function projectCost(snapshot, type, baseCost, { masterpieceKind }={}) {
   const discount = projectDiscount(snapshot, key);
   // Agreements add to the Unrest surcharge on building construction.
   const agreement = type === "buildStructure" ? agreementSurcharge(snapshot) : { percent: 0, parts: [] };
+  // A one-time agreement discount for this building applies last.
+  const deal = (type === "buildStructure") && building ? agreementDiscount(snapshot, building) : null;
   const base = Math.max(Number(baseCost) || 0, 0);
-  const final = Math.ceil(base * (1 + tier.surcharge + agreement.percent) * (1 - discount.percent) - 1e-9);
+  const final = Math.ceil(base * (1 + tier.surcharge + agreement.percent) * (1 - discount.percent)
+    * (1 - ((deal?.percent ?? 0) / 100)) - 1e-9);
   return {
     base, surcharge: tier.surcharge, agreementSurcharge: agreement.percent, agreementParts: agreement.parts,
-    discount: discount.percent, discountSource: discount.source, final
+    discount: discount.percent, discountSource: discount.source,
+    dealPercent: deal?.percent ?? 0, dealSource: deal?.label ?? null, dealAgreementId: deal?.id ?? null, final
   };
+}
+
+/**
+ * The best signed agreement discount waiting for the next Build Structure project of a building.
+ * @returns {null|{id: string, percent: number, label: string}}
+ */
+export function agreementDiscount(snapshot, buildingIdentifier) {
+  let best = null;
+  for ( const a of snapshot.agreements ?? [] ) {
+    const d = a.system.discount;
+    if ( (a.system.signedWeek === null) || !d?.percent || (d.building !== buildingIdentifier) ) continue;
+    if ( !best || (d.percent > best.percent) ) best = { id: a.id, percent: d.percent, label: a.system.partner || a.name };
+  }
+  return best;
 }
 
 /* -------------------------------------------- */

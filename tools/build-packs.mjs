@@ -99,6 +99,7 @@ export function agreementDoc(a) {
       surchargeStep: a.surchargeStep ?? 0,
       minPayment: a.minPayment ?? 0,
       periodWeeks: a.periodWeeks ?? 4,
+      discount: { building: a.discount?.building ?? "", percent: a.discount?.percent ?? 0 },
       description: html(a.text),
       signedWeek: null, debt: 0, periodStart: null, paidThisPeriod: 0, missed: 0
     },

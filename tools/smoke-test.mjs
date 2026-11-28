@@ -177,7 +177,8 @@ class ItemCollection extends Array {
       async update(u) {
         for ( const [k, v] of Object.entries(u) ) setProp(this, k, v);
       },
-      toObject() { return structuredClone({ name: this.name, type: this.type, system: this.system }); }
+      toObject() { return structuredClone({ name: this.name, type: this.type, system: this.system }); },
+      async delete() { actor.items.delete(this.id); }
     };
     this.push(item);
     return item;
@@ -626,6 +627,28 @@ await test("new ability rules: Economy, Loyal Citizens, Food Reserves, Cultural 
   await kingdom.update({
     "system.abilities.economy.adjustment": 0, "system.abilities.stability.adjustment": 0, "system.rp": 0
   });
+});
+
+await test("Jotani and Valgrund: half-price next Brewery, removed once used", async () => {
+  const { agreementDoc } = await import("./build-packs.mjs");
+  const R = await import("../scripts/rules.mjs");
+  const docs = yaml.load(fs.readFileSync(path.join(ROOT, "src/packs/agreements.yaml"), "utf8")).map(agreementDoc);
+  const deal = docs.find(d => d.system.identifier === "jotani-valgrund");
+  globalThis.foundry.applications.api.DialogV2.confirm = async () => true;
+  await kingdom.update({ "system.rp": 100, "system.unrest": 0, "system.projects": [] });
+  for ( const i of [...kingdom.items] ) if ( i.type === TYPES.agreement ) kingdom.items.delete(i.id);
+  await K.signAgreement(kingdom, deal);
+  assert.equal(kingdom.system.rp, 100); // no RP given
+  const item = kingdom.items.find(i => i.type === TYPES.agreement);
+  assert.ok(item);
+  const cost = R.projectCost(kingdom.system.snapshot, "buildStructure", 40, { building: "brewery" });
+  assert.equal(cost.final, 20);
+  assert.equal(cost.dealAgreementId, item.id);
+  await P.startProject(kingdom, { type: "buildStructure", name: "Brewery", pay: cost.final, cost, weeks: 2, settlement: cap });
+  assert.equal(kingdom.system.rp, 80);
+  assert.equal(kingdom.items.filter(i => i.type === TYPES.agreement).length, 0);
+  assert.equal(R.projectCost(kingdom.system.snapshot, "buildStructure", 40, { building: "brewery" }).final, 40);
+  assert.match(K.agreementTerms(deal.system).join(" "), /next <strong>Brewery<\/strong>.*50% less RP/);
 });
 
 console.log(`\n${n} smoke tests passed${process.exitCode ? ", some FAILED" : ""}`);

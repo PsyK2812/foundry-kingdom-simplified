@@ -546,11 +546,10 @@ export async function signAgreement(actor, itemData) {
   const sys = actor.system;
   const a = itemData.system ?? {};
   const name = itemData.name;
+  const terms = agreementTerms(a);
   const ok = await DialogV2.confirm({
     window: { title: `Sign: ${name}` },
-    content: `<p>Your kingdom receives <strong>${a.loan} RP</strong> now and owes <strong>${a.repayTotal} RP</strong>.</p>
-      <p>Until it's repaid, Build Structure projects cost <strong>+${a.surcharge}% RP</strong>. You must repay at least
-      ${a.minPayment} RP every ${a.periodWeeks} weeks; each period you don't, the surcharge rises by ${a.surchargeStep}%.</p>`
+    content: terms.map(t => `<p>${t}</p>`).join("") || "<p>Sign this agreement?</p>"
   });
   if ( !ok ) return null;
   const data = foundry.utils.deepClone(itemData);
@@ -560,11 +559,25 @@ export async function signAgreement(actor, itemData) {
   });
   const [item] = await actor.createEmbeddedDocuments("Item", [data]);
   const updates = { "system.rp": sys.rp + (Number(a.loan) || 0) };
-  logUpdate(actor, `Signed ${name}: +${a.loan} RP, owes ${a.repayTotal} RP`, updates);
+  logUpdate(actor, `Signed ${name}`, updates);
   await actor.update(updates);
-  await chat(actor, `<p><strong>${escape(actor.name)}</strong> signs ${escape(name)}: <strong>+${a.loan} RP</strong>.
-    Building costs +${a.surcharge}% until ${a.repayTotal} RP is repaid.</p>`);
+  await chat(actor, `<p><strong>${escape(actor.name)}</strong> signs ${escape(name)}.</p>${terms.map(t => `<p>${t}</p>`).join("")}`);
   return item;
+}
+
+/** Plain-language lines for an agreement's terms (only those it has). */
+export function agreementTerms(a) {
+  const lines = [];
+  if ( a.loan ) lines.push(`Your kingdom receives <strong>${a.loan} RP</strong> now.`);
+  if ( a.repayTotal ) {
+    lines.push(`It owes <strong>${a.repayTotal} RP</strong>${a.minPayment ? `, at least ${a.minPayment} RP every ${a.periodWeeks} weeks` : ""}.`);
+    if ( a.surcharge ) lines.push(`Until it's repaid, Build Structure projects cost <strong>+${a.surcharge}% RP</strong>${a.surchargeStep ? `; each missed payment raises this by ${a.surchargeStep}%` : ""}.`);
+  }
+  if ( a.discount?.percent && a.discount.building ) {
+    const label = a.discount.building.replace(/-/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+    lines.push(`The next <strong>${label}</strong> your kingdom builds costs <strong>${a.discount.percent}% less RP</strong>. The agreement ends when that project starts.`);
+  }
+  return lines;
 }
 
 /** Repay part or all of an agreement's debt from the kingdom's RP. */

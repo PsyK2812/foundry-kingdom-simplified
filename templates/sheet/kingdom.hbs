@@ -92,11 +92,14 @@
       <div class="ks-agreement-head">
         <img src="{{img}}" alt="">
         <a data-action="openItem" data-item-id="{{id}}"><strong>{{name}}</strong></a>
-        {{#if repaid}}<span class="ks-badge">Repaid</span>
-        {{else}}<span class="ks-tags"><span>Buildings +{{surcharge}}% RP</span>{{#if missed}}<span class="ks-alert">{{missed}} missed</span>{{/if}}</span>{{/if}}
+        <span class="ks-tags">
+          {{#if discount}}<span>{{discount}}</span>{{/if}}
+          {{#if repaid}}<span class="ks-badge">Repaid</span>
+          {{else if hasDebt}}{{#if surcharge}}<span>Buildings +{{surcharge}}% RP</span>{{/if}}{{#if missed}}<span class="ks-alert">{{missed}} missed</span>{{/if}}{{/if}}
+        </span>
         {{#if @root.isGM}}<a data-action="deleteItem" data-item-id="{{id}}" data-tooltip="Remove"><i class="fa-solid fa-trash"></i></a>{{/if}}
       </div>
-      {{#unless repaid}}
+      {{#if hasDebt}}{{#unless repaid}}
       <div class="ks-progress">
         <div class="ks-progress-bar"><span style="width: {{pct}}%"></span></div>
         <span>{{debt}} of {{total}} RP left</span>
@@ -105,7 +108,7 @@
         <span class="{{#if due}}ks-warning{{/if}}">{{#if due}}{{due}} RP still due by the end of week {{dueWeek}}{{else}}Paid {{paid}}/{{minPayment}} this period (until week {{dueWeek}}){{/if}}</span>
         {{#if @root.editable}}<button type="button" data-action="repayAgreement" data-item-id="{{id}}"><i class="fa-solid fa-coins"></i> Repay</button>{{/if}}
       </div>
-      {{/unless}}
+      {{/unless}}{{/if}}
     </div>
     {{else}}
     <p class="hint">None. The GM drops agreements from the <a data-action="openCompendium" data-pack="agreements">Kingdom Agreements</a> compendium onto this sheet.</p>

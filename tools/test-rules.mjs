@@ -352,4 +352,18 @@ test("events: unticked events don't count", () => {
   assert.equal(R.rpDicePool(k).total, 1);
 });
 
+test("agreement discount: next Build Structure of that building, applied last", () => {
+  const deal = { signedWeek: 1, debt: 0, repayTotal: 0, surcharge: 0, discount: { building: "brewery", percent: 50 } };
+  const k = kingdom({ agreements: [deal] });
+  assert.equal(R.projectCost(k, "buildStructure", 40, { building: "brewery" }).final, 20);
+  assert.equal(R.projectCost(k, "buildStructure", 40, { building: "inn" }).final, 40);
+  assert.equal(R.projectCost(k, "buildRoad", 25, { building: "brewery" }).final, 25);
+  // With Unrest 1 (+10%) and an open Sellemius debt (+20%): 40 x 1.3 x 0.5 = 26
+  const both = kingdom({ system: { unrest: 1 }, agreements: [deal, { signedWeek: 1, debt: 100 }] });
+  assert.equal(R.projectCost(both, "buildStructure", 40, { building: "brewery" }).final, 26);
+  // Unsigned (in the compendium) gives nothing
+  const unsigned = kingdom({ agreements: [{ ...deal, signedWeek: null }] });
+  assert.equal(R.projectCost(unsigned, "buildStructure", 40, { building: "brewery" }).final, 40);
+});
+
 console.log(`\n${n} tests passed${process.exitCode ? ", some FAILED" : ""}`);

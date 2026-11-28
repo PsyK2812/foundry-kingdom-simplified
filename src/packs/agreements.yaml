@@ -15,3 +15,13 @@
     - "<strong>Repayment.</strong> Your kingdom must repay at least 5 RP toward the debt each month (4 weeks). You can repay more at any time."
     - "<strong>Missed Payment.</strong> Each month the minimum payment isn't made, the building surcharge permanently increases by 5% (to 25%, then 30%, and so on)."
     - "<strong>End of the Agreement.</strong> Once your kingdom has repaid the full 100 RP, the agreement and its surcharge end."
+
+- name: Agreement with Jotani and Valgrund
+  identifier: jotani-valgrund
+  partner: Jotani and Valgrund
+  loan: 0
+  repayTotal: 0
+  discount: { building: brewery, percent: 50 }
+  text:
+    - "<strong>Discounted Brewery.</strong> The next Brewery your kingdom builds costs 50% less RP."
+    - "<strong>End of the Agreement.</strong> The agreement ends once that Brewery's Build Structure project starts."
