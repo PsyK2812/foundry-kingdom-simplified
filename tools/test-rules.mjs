@@ -343,4 +343,13 @@ test("Food Reserves: covering shortfalls, partial cover, surplus and loss", () =
   assert.deepEqual([f.supplies, f.hunger, f.stored, f.lost], [4, 0, 2, 3]);
 });
 
+test("events: unticked events don't count", () => {
+  const on = { name: "Plant Growth", active: true, dice: 0, food: 3 };
+  const off = { name: "Drought", active: false, dice: -2, food: -2 };
+  const legacy = { name: "Old event", dice: 1, food: 1 }; // saved before the checkbox existed
+  const k = kingdom({ system: { farmland: 1, events: [on, off, legacy] } });
+  assert.equal(R.foodProduction(k).total, 1 + 3 + 1);
+  assert.equal(R.rpDicePool(k).total, 1);
+});
+
 console.log(`\n${n} tests passed${process.exitCode ? ", some FAILED" : ""}`);

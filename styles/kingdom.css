@@ -299,3 +299,6 @@
 .kingdom-simplified .ks-agreement-due { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.3rem; font-size: 0.85rem; }
 .kingdom-simplified .ks-agreement-due span { flex: 1; }
 .kingdom-simplified .ks-agreement-due button { flex: 0 0 auto; width: auto; }
+
+.kingdom-simplified tr.ks-inactive input[type=text],
+.kingdom-simplified tr.ks-inactive input[type=number] { opacity: 0.5; }

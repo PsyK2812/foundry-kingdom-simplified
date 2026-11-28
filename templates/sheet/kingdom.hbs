@@ -133,10 +133,11 @@
     <fieldset>
       <legend>Active events</legend>
       <table class="ks-table">
-        <thead><tr><th>Event</th><th data-tooltip="Weeks left; empty = ongoing">Weeks</th><th>d10s</th><th>Food</th><th></th></tr></thead>
+        <thead><tr><th data-tooltip="Ticked events count toward RP and Food; unticked ones are paused">On</th><th>Event</th><th data-tooltip="Weeks left; empty = ongoing">Weeks</th><th>d10s</th><th>Food</th><th></th></tr></thead>
         <tbody>
           {{#each system.events}}
-          <tr>
+          <tr class="{{#unless active}}ks-inactive{{/unless}}">
+            <td><input type="checkbox" {{checked active}} data-ks-edit="events" data-id="{{id}}" data-key="active" {{#unless @root.isGM}}disabled{{/unless}}></td>
             <td><input type="text" value="{{name}}" data-ks-edit="events" data-id="{{id}}" data-key="name" {{#unless @root.isGM}}disabled{{/unless}}></td>
             <td><input type="number" class="ks-short" min="0" value="{{weeksLeft}}" placeholder="∞" data-ks-edit="events" data-id="{{id}}" data-key="weeksLeft" {{#unless @root.isGM}}disabled{{/unless}}></td>
             <td><input type="number" class="ks-short" value="{{dice}}" data-ks-edit="events" data-id="{{id}}" data-key="dice" {{#unless @root.isGM}}disabled{{/unless}}></td>

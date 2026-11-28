@@ -93,6 +93,7 @@ export default class KingdomData extends foundry.abstract.TypeDataModel {
         id: str(),
         name: str("Event"),
         weeksLeft: new NumberField({ required: true, nullable: true, integer: true, min: 0, initial: null }),
+        active: bool(true),
         dice: int(0),
         food: int(0),
         notes: str()

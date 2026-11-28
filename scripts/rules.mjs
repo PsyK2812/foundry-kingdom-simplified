@@ -288,6 +288,7 @@ export function rpDicePool(snapshot) {
     parts.push({ label: "Trade Network", value: agreements.length });
   }
   for ( const e of sys.events ?? [] ) {
+    if ( e.active === false ) continue;
     if ( e.dice ) parts.push({ label: `Event: ${e.name || "event"}`, value: Number(e.dice) });
   }
   if ( sys.pendingDice ) parts.push({ label: "Bonus dice this week", value: Number(sys.pendingDice) });
@@ -347,6 +348,7 @@ export function foodProduction(snapshot) {
     if ( next ) parts.push({ label: `${b.name} (${next} Farmland next to it)`, value: next });
   }
   for ( const e of sys.events ?? [] ) {
+    if ( e.active === false ) continue;
     if ( e.food ) parts.push({ label: `Event: ${e.name || "event"}`, value: Number(e.food) });
   }
   return { total: parts.reduce((t, p) => t + p.value, 0), parts };

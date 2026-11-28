@@ -518,7 +518,7 @@ export default class KingdomSheet extends HandlebarsApplicationMixin(ActorSheetV
     const rows = this.actor.system[field].map(r => ({ ...r }));
     const id = foundry.utils.randomID();
     if ( field === "tradeAgreements" ) rows.push({ id, name: "New agreement", dice: 1 });
-    else if ( field === "events" ) rows.push({ id, name: "New event", weeksLeft: null, dice: 0, food: 0, notes: "" });
+    else if ( field === "events" ) rows.push({ id, name: "New event", weeksLeft: null, active: true, dice: 0, food: 0, notes: "" });
     return this.actor.update({ [`system.${field}`]: rows });
   }
 
