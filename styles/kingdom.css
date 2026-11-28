@@ -302,3 +302,9 @@
 
 .kingdom-simplified tr.ks-inactive input[type=text],
 .kingdom-simplified tr.ks-inactive input[type=number] { opacity: 0.5; }
+
+.kingdom-simplified .ks-log li { display: flex; align-items: baseline; gap: 0.3rem; }
+.kingdom-simplified .ks-log .ks-log-text { flex: 1; }
+.kingdom-simplified .ks-log li a { opacity: 0.4; }
+.kingdom-simplified .ks-log li:hover a { opacity: 1; }
+.kingdom-simplified .ks-clear-log { width: auto; margin-top: 0.4rem; }

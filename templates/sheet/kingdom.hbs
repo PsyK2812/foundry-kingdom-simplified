@@ -176,7 +176,8 @@
   <fieldset>
     <legend>Kingdom log</legend>
     <ul class="ks-log">
-      {{#each log}}<li><span class="ks-log-week">W{{week}}</span> {{text}}</li>{{else}}<li class="hint">Nothing yet.</li>{{/each}}
+      {{#each log}}<li><span class="ks-log-week">W{{week}}</span> <span class="ks-log-text">{{text}}</span>{{#if @root.isGM}}<a data-action="deleteLog" data-index="{{index}}" data-text="{{text}}" data-tooltip="Delete this entry"><i class="fa-solid fa-xmark"></i></a>{{/if}}</li>{{else}}<li class="hint">Nothing yet.</li>{{/each}}
     </ul>
+    {{#if isGM}}{{#if logCount}}<button type="button" data-action="clearLog" class="ks-clear-log"><i class="fa-solid fa-trash"></i> Clear log</button>{{/if}}{{/if}}
   </fieldset>
 </section>

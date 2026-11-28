@@ -62,7 +62,9 @@ export default class KingdomSheet extends HandlebarsApplicationMixin(ActorSheetV
       awardRenown: KingdomSheet.#onAwardRenown,
       eventUnrest: KingdomSheet.#onEventUnrest,
       openCompendium: KingdomSheet.#onOpenCompendium,
-      repayAgreement: KingdomSheet.#onRepayAgreement
+      repayAgreement: KingdomSheet.#onRepayAgreement,
+      deleteLog: KingdomSheet.#onDeleteLog,
+      clearLog: KingdomSheet.#onClearLog
     }
   };
 
@@ -221,7 +223,8 @@ export default class KingdomSheet extends HandlebarsApplicationMixin(ActorSheetV
       loanDue: sys.loan.amount ? Math.ceil(sys.loan.amount * 1.2) : 0,
       loanOverdue: sys.loan.amount && (sys.loan.dueWeek !== null) && (week >= sys.loan.dueWeek),
       holiday: sys.holidayWeek === week,
-      log: [...sys.log].reverse().slice(0, 40),
+      log: sys.log.map((l, index) => ({ week: l.week, text: l.text, index })).reverse().slice(0, 40),
+      logCount: sys.log.length,
       difficulties: DIFFICULTIES,
       vacantCount: d.vacant.length
     });
@@ -594,5 +597,23 @@ export default class KingdomSheet extends HandlebarsApplicationMixin(ActorSheetV
 
   static #onRepayAgreement(event, target) {
     return K.repayAgreement(this.actor, target.dataset.itemId);
+  }
+
+  /** Remove one log entry (checked by index and text, in case the log changed meanwhile). */
+  static #onDeleteLog(event, target) {
+    if ( !game.user.isGM ) return;
+    const index = Number(target.dataset.index);
+    const log = this.actor.system.log;
+    if ( log[index]?.text !== target.dataset.text ) return ui.notifications.warn("The log changed; try again.");
+    return this.actor.update({ "system.log": log.filter((_, i) => i !== index).map(l => ({ week: l.week, text: l.text })) });
+  }
+
+  static async #onClearLog() {
+    if ( !game.user.isGM ) return;
+    const ok = await DialogV2.confirm({
+      window: { title: "Clear kingdom log" },
+      content: `<p>Delete all ${this.actor.system.log.length} log entries? This can't be undone.</p>`
+    });
+    if ( ok ) return this.actor.update({ "system.log": [] });
   }
 }

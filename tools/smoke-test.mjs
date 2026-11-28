@@ -651,4 +651,19 @@ await test("Jotani and Valgrund: half-price next Brewery, removed once used", as
   assert.match(K.agreementTerms(deal.system).join(" "), /next <strong>Brewery<\/strong>.*50% less RP/);
 });
 
+await test("kingdom log: delete one entry and clear all", async () => {
+  const { default: KingdomSheet } = await import("../scripts/apps/kingdom-sheet.mjs");
+  game.user.isGM = true;
+  await kingdom.update({ "system.log": [{ week: 1, text: "A" }, { week: 1, text: "B" }, { week: 2, text: "C" }] });
+  const sheet = Object.create(KingdomSheet.prototype);
+  Object.defineProperty(sheet, "actor", { value: kingdom });
+  await KingdomSheet.DEFAULT_OPTIONS.actions.deleteLog.call(sheet, null, { dataset: { index: "1", text: "B" } });
+  assert.deepEqual(kingdom.system.log.map(l => l.text), ["A", "C"]);
+  await KingdomSheet.DEFAULT_OPTIONS.actions.deleteLog.call(sheet, null, { dataset: { index: "0", text: "wrong" } });
+  assert.equal(kingdom.system.log.length, 2);
+  globalThis.foundry.applications.api.DialogV2.confirm = async () => true;
+  await KingdomSheet.DEFAULT_OPTIONS.actions.clearLog.call(sheet);
+  assert.equal(kingdom.system.log.length, 0);
+});
+
 console.log(`\n${n} smoke tests passed${process.exitCode ? ", some FAILED" : ""}`);
