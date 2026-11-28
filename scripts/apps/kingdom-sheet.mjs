@@ -64,6 +64,9 @@ export default class KingdomSheet extends HandlebarsApplicationMixin(ActorSheetV
       openCompendium: KingdomSheet.#onOpenCompendium,
       repayAgreement: KingdomSheet.#onRepayAgreement,
       deleteLog: KingdomSheet.#onDeleteLog,
+      viewScene: KingdomSheet.#onViewScene,
+      activateScene: KingdomSheet.#onActivateScene,
+      unlinkScene: KingdomSheet.#onUnlinkScene,
       clearLog: KingdomSheet.#onClearLog
     }
   };
@@ -138,6 +141,7 @@ export default class KingdomSheet extends HandlebarsApplicationMixin(ActorSheetV
         sizeOptions: Object.fromEntries(Object.entries(SETTLEMENT_SIZES).map(([k, v]) => [k, v.label])),
         slots, slotsTooltip: tooltip(slots.parts), over: slots.free < 0,
         food: SETTLEMENT_SIZES[s.size]?.food ?? 0,
+        scene: KingdomSheet.#sceneInfo(s.sceneUuid),
         buildings: buildings.filter(b => b.system.settlement === s.id).map(b => ({
           id: b.id, name: b.name, img: b.img, slots: b.system.slots, rpDice: b.system.rpDice, food: b.system.food,
           perk: perk(b),
@@ -298,6 +302,29 @@ export default class KingdomSheet extends HandlebarsApplicationMixin(ActorSheetV
   /* -------------------------------------------- */
 
   /** @override */
+  /** Scenes dropped on a settlement link to it (GM only); everything else goes to the normal handlers. */
+  async _onDrop(event) {
+    const data = foundry.applications.ux.TextEditor.implementation.getDragEventData(event);
+    if ( data?.type !== "Scene" ) return super._onDrop(event);
+    if ( !game.user.isGM ) return;
+    const zone = event.target.closest("[data-settlement-id]");
+    if ( !zone ) return ui.notifications.info("Drop the scene onto a settlement on the Settlements tab.");
+    const scene = await fromUuid(data.uuid);
+    if ( !scene ) return;
+    const settlement = this.actor.system.settlements.find(s => s.id === zone.dataset.settlementId);
+    await K.updateSettlement(this.actor, zone.dataset.settlementId, { sceneUuid: scene.uuid });
+    return K.addLog(this.actor, `${settlement?.name ?? "Settlement"} linked to scene ${scene.name}`);
+  }
+
+  /** What a settlement card shows for its linked scene. */
+  static #sceneInfo(uuid) {
+    if ( !uuid ) return null;
+    const scene = fromUuidSync(uuid);
+    if ( !scene ) return { missing: true, name: "Scene not found" };
+    const canView = game.user.isGM || scene.testUserPermission(game.user, "LIMITED");
+    return { name: scene.name, canView, canActivate: game.user.isGM, active: !!scene.active };
+  }
+
   async _onDropItem(event, item) {
     if ( !this.isEditable ) return null;
     const actor = this.actor;
@@ -597,6 +624,26 @@ export default class KingdomSheet extends HandlebarsApplicationMixin(ActorSheetV
 
   static #onRepayAgreement(event, target) {
     return K.repayAgreement(this.actor, target.dataset.itemId);
+  }
+
+  static async #onViewScene(event, target) {
+    const s = this.actor.system.settlements.find(x => x.id === target.dataset.id);
+    const scene = s?.sceneUuid ? await fromUuid(s.sceneUuid) : null;
+    if ( !scene ) return ui.notifications.warn("The linked scene can't be found.");
+    return scene.view();
+  }
+
+  static async #onActivateScene(event, target) {
+    if ( !game.user.isGM ) return;
+    const s = this.actor.system.settlements.find(x => x.id === target.dataset.id);
+    const scene = s?.sceneUuid ? await fromUuid(s.sceneUuid) : null;
+    if ( !scene ) return ui.notifications.warn("The linked scene can't be found.");
+    return scene.activate();
+  }
+
+  static #onUnlinkScene(event, target) {
+    if ( !game.user.isGM ) return;
+    return K.updateSettlement(this.actor, target.dataset.id, { sceneUuid: "" });
   }
 
   /** Remove one log entry (checked by index and text, in case the log changed meanwhile). */

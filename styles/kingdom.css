@@ -308,3 +308,7 @@
 .kingdom-simplified .ks-log li a { opacity: 0.4; }
 .kingdom-simplified .ks-log li:hover a { opacity: 1; }
 .kingdom-simplified .ks-clear-log { width: auto; margin-top: 0.4rem; }
+
+.kingdom-simplified .ks-settlement-scene { display: flex; align-items: center; gap: 0.4rem; margin-top: 0.35rem; font-size: 0.85rem; }
+.kingdom-simplified .ks-settlement-scene span { flex: 1; }
+.kingdom-simplified .ks-settlement-scene button { flex: 0 0 auto; width: auto; height: auto; padding: 0 0.5rem; }

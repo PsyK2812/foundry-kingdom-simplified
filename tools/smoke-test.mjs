@@ -666,4 +666,33 @@ await test("kingdom log: delete one entry and clear all", async () => {
   assert.equal(kingdom.system.log.length, 0);
 });
 
+await test("settlement scene link: shown with View/Activate, players need access", async () => {
+  const { default: KingdomSheet } = await import("../scripts/apps/kingdom-sheet.mjs");
+  const { default: Handlebars } = await import("handlebars");
+  let allowed = false;
+  const scene = { name: "Tatzlford", active: false, uuid: "Scene.abc", testUserPermission: () => allowed };
+  const prevSync = globalThis.fromUuidSync;
+  globalThis.fromUuidSync = uuid => (uuid === "Scene.abc" ? scene : null);
+  await K.updateSettlement(kingdom, cap, { sceneUuid: "Scene.abc" });
+  const sheet = Object.create(KingdomSheet.prototype);
+  Object.defineProperty(sheet, "actor", { value: kingdom });
+  Object.defineProperty(sheet, "isEditable", { value: true });
+  const tpl = Handlebars.compile(fs.readFileSync(path.join(ROOT, "templates/sheet/settlements.hbs"), "utf8"));
+  game.user.isGM = true;
+  let html = tpl(await sheet._preparePartContext("settlements", await sheet._prepareContext({}), {}));
+  assert.match(html, /Tatzlford/);
+  assert.match(html, /activateScene/);
+  assert.match(html, /viewScene/);
+  game.user.isGM = false;
+  html = tpl(await sheet._preparePartContext("settlements", await sheet._prepareContext({}), {}));
+  assert.doesNotMatch(html, /activateScene|viewScene|unlinkScene/);
+  allowed = true;
+  html = tpl(await sheet._preparePartContext("settlements", await sheet._prepareContext({}), {}));
+  assert.match(html, /viewScene/);
+  assert.doesNotMatch(html, /activateScene/);
+  game.user.isGM = true;
+  globalThis.fromUuidSync = prevSync;
+  await K.updateSettlement(kingdom, cap, { sceneUuid: "" });
+});
+
 console.log(`\n${n} smoke tests passed${process.exitCode ? ", some FAILED" : ""}`);

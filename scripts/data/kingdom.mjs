@@ -72,6 +72,7 @@ export default class KingdomData extends foundry.abstract.TypeDataModel {
         capital: bool(),
         river: bool(),
         hills: bool(),
+        sceneUuid: str(),
         notes: str()
       })),
 

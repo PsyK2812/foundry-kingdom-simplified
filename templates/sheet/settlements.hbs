@@ -20,6 +20,17 @@
       <span class="ks-food-small" data-tooltip="Food eaten per week">−{{food}} Food</span>
       {{#if @root.isGM}}<a data-action="deleteSettlement" data-id="{{id}}" data-tooltip="Remove settlement"><i class="fa-solid fa-trash"></i></a>{{/if}}
     </div>
+    {{#if scene}}
+    <div class="ks-settlement-scene">
+      <i class="fa-solid fa-map"></i>
+      <span class="{{#if scene.missing}}ks-warning{{/if}}">{{scene.name}}{{#if scene.active}} (active){{/if}}</span>
+      {{#unless scene.missing}}
+        {{#if scene.canView}}<button type="button" data-action="viewScene" data-id="{{id}}"><i class="fa-solid fa-eye"></i> View</button>{{/if}}
+        {{#if scene.canActivate}}<button type="button" data-action="activateScene" data-id="{{id}}" data-tooltip="Move everyone to this scene"><i class="fa-solid fa-bullseye"></i> Activate</button>{{/if}}
+      {{/unless}}
+      {{#if @root.isGM}}<a data-action="unlinkScene" data-id="{{id}}" data-tooltip="Unlink scene"><i class="fa-solid fa-link-slash"></i></a>{{/if}}
+    </div>
+    {{/if}}
     <ul class="ks-buildings">
       {{#each buildings}}
       <li class="ks-building" data-item-id="{{id}}">
@@ -51,7 +62,7 @@
       {{/each}}
     </ul>
     <div class="ks-drop-hint">
-      Drop a building here
+      Drop a building here{{#if @root.isGM}}, or a scene to link it{{/if}}
       {{#if @root.editable}}or <a data-action="buildIn" data-id="{{id}}">start a Build Structure project</a>{{/if}}
     </div>
   </div>
