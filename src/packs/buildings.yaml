@@ -89,6 +89,18 @@
     - Your units fighting within a settlement with a Wooden Wall have a +1 bonus to AC.
     - A settlement can't have both walls. Building a Stone Wall replaces its Wooden Wall.
 
+- name: Verdant Grove
+  identifier: verdant-grove
+  level: 1
+  slots: 0
+  cost: 0
+  requires: { capital: true }
+  perk: { frequency: week, label: Send the birds }
+  text:
+    - "<em>A gift from the Guardian of the Bloom. Takes no building slot, needs no kingdom level and costs no RP.</em>"
+    - "<strong>Eyes of the Flock.</strong> Once per week, the party can send the grove's birds to scout a location or a creature within your kingdom. The birds return by the next dawn and report what they saw. While in the grove, party members can communicate with birds as if under the effect of the <em>speak with animals</em> spell."
+    - "<strong>Living Waters.</strong> While your kingdom has the Verdant Grove, you have advantage on kingdom checks made to resolve disease and plague events. While in your capital, creatures have advantage on saving throws against being poisoned and against contracting a disease."
+
 - name: Jail
   identifier: jail
   level: 2

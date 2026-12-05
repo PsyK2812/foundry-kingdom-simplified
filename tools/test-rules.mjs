@@ -51,8 +51,8 @@ function kingdom(over={}) {
 
 /* ------------------------------------------------------------------ */
 
-test("data: 71 buildings and 30 feats", () => {
-  assert.equal(Object.keys(B).length, 71);
+test("data: 72 buildings and 30 feats", () => {
+  assert.equal(Object.keys(B).length, 72);
   assert.equal(Object.keys(F).length, 30);
 });
 
@@ -364,6 +364,19 @@ test("agreement discount: next Build Structure of that building, applied last", 
   // Unsigned (in the compendium) gives nothing
   const unsigned = kingdom({ agreements: [{ ...deal, signedWeek: null }] });
   assert.equal(R.projectCost(unsigned, "buildStructure", 40, { building: "brewery" }).final, 40);
+});
+
+test("Verdant Grove: free, no slot, capital only", () => {
+  const g = B["verdant-grove"].system;
+  assert.deepEqual([g.level, g.slots, g.cost, g.requires.capital, g.perk.frequency], [1, 0, 0, true, "week"]);
+  const k = kingdom();
+  k.system.settlements.push({ id: "o", name: "Other", size: "village", capital: false });
+  const v = s => R.validateBuilding(k, { id: null, name: "Verdant Grove", system: g }, s);
+  assert.equal(v(k.system.settlements[0]).length, 0);
+  assert.equal(v(k.system.settlements[1]).length, 1);
+  const full = kingdom({ buildings: [["tavern"], ["inn"], ["shrine"], ["herbalist"], ["brewery"], ["cemetery"], ["general-store"], ["granary", "cap", {}]] });
+  // A full village (8-9 slots used) can still take it, since it uses no slot
+  assert.equal(R.validateBuilding(full, { id: null, name: "Verdant Grove", system: g }, full.system.settlements[0]).length, 0);
 });
 
 console.log(`\n${n} tests passed${process.exitCode ? ", some FAILED" : ""}`);
